@@ -1,4 +1,6 @@
-# Requirements: Model-driven JSON <-> XML Converter
+# Requirements Document
+
+Model-driven JSON <-> XML Converter
 
 ## Introduction
 
@@ -61,6 +63,9 @@ including data from slightly non-conforming backends.
 
 ### Requirement 3: Round-trip guarantees (verified with jqwik)
 
+**User Story:** As a client of the generated proxy, I want every value to survive JSON -> XML -> JSON
+unchanged, so that no field, digit or character is lost on the way to the legacy service.
+
 #### Acceptance Criteria
 
 1. For any model in the supported subset and any canonical JSON value `v` of its root type, `toJson(toXml(v))` SHALL equal `v`.
@@ -75,5 +80,10 @@ JSON layer in front of it to produce `BigDecimal` for decimals, never `double`. 
 requirement on the generated proxy and the generated MCP server (generators spec, Requirement 6).
 
 ### Requirement 4: Dependency budget
+
+**User Story:** As a developer of a generated proxy, I want the copied converter to bring no
+libraries of its own, so that it never clashes with the proxy's dependencies.
+
+#### Acceptance Criteria
 
 1. `runtime` SHALL have no compile or runtime dependencies beyond the JDK, enforced by the build.

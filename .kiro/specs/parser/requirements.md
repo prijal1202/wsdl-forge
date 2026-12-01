@@ -1,4 +1,6 @@
-# Requirements: WSDL Parser and Canonical Model
+# Requirements Document
+
+WSDL Parser and Canonical Model
 
 ## Introduction
 
@@ -76,6 +78,17 @@ XML convert without data loss.
 14. WHEN a complex type uses `xs:complexContent` with `xs:extension` THEN the parser SHALL flatten it: the base type's fields (itself flattened, to any depth) come first, then the extension's own fields, which is the element order of an XML instance. Extending `xs:anyType` adds nothing. No warning is emitted for the flattening itself.
 15. WHEN an extension's base cannot be flattened (the type extends itself, directly or through its bases, or the base is not a complex type) THEN the parser SHALL keep the extension's own fields and emit `XSD_DERIVATION` naming the base.
 
+### Requirement 4: Output
+
+**User Story:** As a generator author, I want the parser's output to be deterministic, so that the
+same WSDL always produces the same model and the same files.
+
+#### Acceptance Criteria
+
+1. The parser SHALL return the model and the warnings in document order.
+2. The model SHALL serialize to deterministic JSON (`model.json`).
+3. WHEN `bank.wsdl` is parsed THEN the result SHALL equal the golden `model.json` and have no warnings.
+
 ### Requirement 5: Resource limits
 
 **User Story:** As the operator of a public generator on 512 MB, I want hostile or huge WSDLs to
@@ -89,11 +102,3 @@ fail fast with a clear reason, so that one upload cannot crash the service or bl
 4. WHEN a chain of nested or referenced types is deeper than 64 THEN the parser SHALL stop and return a fatal error with `LIMIT_DEPTH`. Limits 3 and 4 SHALL be checked while walking, so the walk never overflows the stack.
 5. WHEN complex types form a cycle through required fields (minOccurs >= 1), so that no finite value exists, THEN the parser SHALL return a fatal error with `UNSATISFIABLE_RECURSION` naming the types.
 6. Recursion through optional or zero-minimum repeated fields (for example a tree) SHALL remain supported.
-
-### Requirement 4: Output
-
-#### Acceptance Criteria
-
-1. The parser SHALL return the model and the warnings in document order.
-2. The model SHALL serialize to deterministic JSON (`model.json`).
-3. WHEN `bank.wsdl` is parsed THEN the result SHALL equal the golden `model.json` and have no warnings.
