@@ -272,13 +272,14 @@ class GeneratedProjectIT {
     }
 
     /**
-     * Generators Requirement 6.2: an agent's decimal reaches the SOAP ledger digit
-     * for digit.
+     * Generators Requirements 6.2 and 6.4: an agent's decimal, sent as the schema
+     * asks (a string, so no
+     * JavaScript client can round it), reaches the SOAP ledger digit for digit.
      */
     @Test
     void mcpTransferKeepsEveryDigit() throws Exception {
         JsonNode r = callTool("Transfer",
-                "{\"fromAccountId\":\"ACC-1002\",\"toAccountId\":\"ACC-2001\",\"amount\":1234567890.123456789}");
+                "{\"fromAccountId\":\"ACC-1002\",\"toAccountId\":\"ACC-2001\",\"amount\":\"1234567890.123456789\"}");
         assertThat(r.get("isError").asBoolean()).as(r.toString()).isFalse();
         assertThat(text(r)).contains("\"newBalance\":-1234567740.123456789");
         assertThat(mockBank.getBean(BankLedger.class).account("ACC-2001").balance())
@@ -287,16 +288,25 @@ class GeneratedProjectIT {
 
     @Test
     void mcpSoapFaultIsAnErrorResultTheAgentCanRead() throws Exception {
-        JsonNode r = callTool("Transfer", "{\"fromAccountId\":\"ACC-2001\",\"toAccountId\":\"ACC-1001\",\"amount\":5}");
+        JsonNode r = callTool("Transfer",
+                "{\"fromAccountId\":\"ACC-2001\",\"toAccountId\":\"ACC-1001\",\"amount\":\"5\"}");
         assertThat(r.get("isError").asBoolean()).isTrue();
         assertThat(text(r)).contains("HTTP 400").contains("Insufficient funds");
     }
 
+    /**
+     * The schema is the contract: a JSON number for a decimal (which a JavaScript
+     * client may already
+     * have rounded) and a malformed decimal string are both refused before anything
+     * reaches SOAP.
+     */
     @Test
     void mcpRejectsArgumentsThatBreakTheSchemaBeforeCallingSoap() throws Exception {
-        JsonNode r = callTool("Transfer",
-                "{\"fromAccountId\":\"ACC-1001\",\"toAccountId\":\"ACC-2001\",\"amount\":\"12.50\"}");
-        assertThat(r.get("isError").asBoolean()).isTrue();
+        for (String amount : List.of("12.50", "\"12,50\"")) {
+            JsonNode r = callTool("Transfer",
+                    "{\"fromAccountId\":\"ACC-1001\",\"toAccountId\":\"ACC-2001\",\"amount\":" + amount + "}");
+            assertThat(r.get("isError").asBoolean()).as(amount).isTrue();
+        }
         assertThat(mockBank.getBean(BankLedger.class).account("ACC-2001").balance()).isEqualByComparingTo("0");
     }
 

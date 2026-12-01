@@ -45,7 +45,9 @@ absolute path to the jar:
   a missing required field or a wrong type comes back as an error naming its JSON path.
 - Tool descriptions quote the WSDL's documentation as data. Read them before letting an agent act
   on a backend you do not control.
-- Decimal fields are JSON numbers and keep every digit (no floating point on the way to SOAP).
+- Decimal fields are strings, for example `"1234567890.123456789"`, and keep every digit. A JSON
+  number would not be safe: MCP clients written in JavaScript turn it into a double before it is
+  sent, which keeps only 15 to 17 significant digits.
 - Errors (invalid input, SOAP faults, an unreachable proxy) come back as tool results with
   `isError: true` and a readable message.
 - stdout carries the MCP protocol; logs go to stderr.

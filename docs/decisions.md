@@ -159,8 +159,15 @@ both the preview and the download.
 - Decision: the generated MCP server builds its stdio transport with
   `new JacksonMcpJsonMapper(JsonMapper)` (Jackson 3) configured with `USE_BIG_DECIMAL_FOR_FLOATS`,
   `JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES` disabled and `WRITE_BIGDECIMAL_AS_PLAIN`, and
-  forwards arguments to the generated proxy with the same mapper. Decimal fields stay `type: number`
-  in the tool `inputSchema`; the string fallback (generators Requirement 6.4) is not needed.
+  forwards arguments to the generated proxy with the same mapper.
+- Revised after a real Kiro session: decimal fields in the tool `inputSchema` are now strings
+  (`type: string`, `format: decimal`, a decimal pattern), and tools that take a decimal say so in
+  their description (generators Requirement 6.4). The server side was exact, but the client is not:
+  asked to transfer `1234567890.123456789`, Kiro called the tool with `1234567890.1234567`. That is
+  exactly what JavaScript produces (`JSON.stringify(JSON.parse('{"amount":1234567890.123456789}'))`
+  gives `{"amount":1234567890.1234567}`), so the digits were lost in the client before they reached
+  the generated MCP server. A string cannot be rounded by any client; the generated proxy already
+  accepts numeric strings for decimals (converter Requirement 1.8). The configured mapper stays.
 - Evidence: `spikes/mcp-stdio` `DecimalMcpServer` + `DecimalDriver`, same tool, two mappers:
 
   | Sent                   | SDK default mapper            | Configured mapper                 |
@@ -170,9 +177,10 @@ both the preview and the download.
   | `2500.00`              | `Double 2500.0`               | `BigDecimal 2500.00`              |
   | `100`                  | `Integer 100`                 | `Integer 100`                     |
 
-- Also observed: the SDK validates arguments against `inputSchema` before the handler runs, so a
-  string `"12.50"` for a `number` field is rejected with `isError: true`. The schema is the contract
-  the agent sees, so this is the behaviour we want.
+- Also observed: the SDK validates arguments against `inputSchema` before the handler runs. With
+  decimals as strings, a JSON number such as `12.50` (possibly already rounded) and a malformed
+  string such as `"12,50"` are both rejected with `isError: true` before anything reaches SOAP. The
+  schema is the contract the agent sees, so this is the behaviour we want.
 
 ## 8. SOAP 1.2 document/literal. DECIDED
 

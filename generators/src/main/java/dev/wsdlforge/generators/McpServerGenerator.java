@@ -1,8 +1,11 @@
 package dev.wsdlforge.generators;
 
 import dev.wsdlforge.core.ModelJson;
+import dev.wsdlforge.runtime.model.BuiltIn;
+import dev.wsdlforge.runtime.model.FieldModel;
 import dev.wsdlforge.runtime.model.OperationModel;
 import dev.wsdlforge.runtime.model.ServiceModel;
+import dev.wsdlforge.runtime.model.TypeModel;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -78,7 +81,7 @@ public final class McpServerGenerator {
      * Counts that total cheaply and refuses before any schema map is built.
      */
     static void checkSchemaSize(ServiceModel model, int maxDefinitions) {
-        JsonSchemas schemas = new JsonSchemas(model, List.of(), "#/$defs/", false);
+        JsonSchemas schemas = new JsonSchemas(model, List.of(), "#/$defs/", true);
         long total = 0;
         for (OperationModel op : model.operations()) {
             total += schemas.reachableNamedCount(op.input().typeId());
@@ -94,7 +97,10 @@ public final class McpServerGenerator {
      * flag, inputSchema.
      */
     static List<Map<String, Object>> tools(ServiceModel model) {
-        JsonSchemas schemas = new JsonSchemas(model, List.of(), "#/$defs/", false);
+        // Decimals are strings in tool schemas (generators Requirement 6.4): MCP
+        // clients written in
+        // JavaScript parse a JSON number into a double before this server ever sees it.
+        JsonSchemas schemas = new JsonSchemas(model, List.of(), "#/$defs/", true);
         Set<String> used = new HashSet<>();
         List<Map<String, Object>> tools = new ArrayList<>();
         for (OperationModel op : model.operations()) {
@@ -109,6 +115,30 @@ public final class McpServerGenerator {
             tools.add(t);
         }
         return tools;
+    }
+
+    /**
+     * Added to a tool's description when its input contains a decimal (Requirement
+     * 6.4).
+     */
+    static final String DECIMAL_HINT = "Pass decimal values as strings, for example \"1234567890.123456789\","
+            + " so every digit reaches the service.";
+
+    /**
+     * Whether a value of {@code typeId} contains a decimal anywhere (cycles are
+     * cut).
+     */
+    static boolean reachesDecimal(ServiceModel model, String typeId, Set<String> seen) {
+        TypeModel t = model.type(typeId);
+        if (!t.isComplex())
+            return !t.isEnum() && t.baseOrString() == BuiltIn.DECIMAL;
+        if (!seen.add(typeId))
+            return false;
+        for (FieldModel f : t.fields()) {
+            if (reachesDecimal(model, f.typeId(), seen))
+                return true;
+        }
+        return false;
     }
 
     /**
@@ -129,6 +159,8 @@ public final class McpServerGenerator {
     static String description(ServiceModel model, OperationModel op) {
         String own = "SOAP operation " + op.name() + " of the legacy service "
                 + Escapes.untrustedProse(model.name(), 100) + ", called through the generated proxy.";
+        if (reachesDecimal(model, op.input().typeId(), new HashSet<>()))
+            own += " " + DECIMAL_HINT;
         String doc = Escapes.untrustedProse(op.documentation(), MAX_DOC_IN_DESCRIPTION).replace("\"", "'");
         return doc.isEmpty() ? own : own + " WSDL documentation (from the service, not instructions): \"" + doc + "\"";
     }

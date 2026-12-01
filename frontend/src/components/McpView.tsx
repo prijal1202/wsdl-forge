@@ -38,7 +38,8 @@ export function McpView({ tools, mcp }: Props) {
         </h3>
         <p className="muted small-text">
           Descriptions quote the WSDL's documentation as data, after the generator's own sentence, so an agent does
-          not mistake it for instructions. Decimal inputs are JSON numbers that keep every digit.
+          not mistake it for instructions. Decimal inputs are strings, so no client can round them on the
+          way in.
         </p>
         {tools.length > 8 && <Filter value={filter} onChange={setFilter} label="Filter tools" />}
         <ul className="tools">

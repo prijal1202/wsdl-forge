@@ -95,8 +95,31 @@ class McpServerGeneratorTest {
                 assertThat(schema.get("required")).extracting(JsonNode::asText).containsExactly("fromAccountId",
                                 "toAccountId",
                                 "amount");
-                assertThat(schema.get("properties").get("amount").get("type").asText()).isEqualTo("number");
                 assertThat(schema.has("$defs")).isFalse();
+        }
+
+        /**
+         * Requirement 6.4: a JavaScript MCP client (Kiro's is one) parses a JSON number
+         * into a double,
+         * so 1234567890.123456789 arrives as 1234567890.1234567 (seen in a real Kiro
+         * tool call). Decimals
+         * are therefore strings in tool schemas, and the tool says so.
+         */
+        @Test
+        void req6_4_decimalsAreStringsSoNoClientCanRoundThem() throws IOException {
+                JsonNode tools = tools(BANK);
+                JsonNode amount = tools.get(1).get("inputSchema").get("properties").get("amount");
+                assertThat(amount.get("type").asText()).isEqualTo("string");
+                assertThat(amount.get("format").asText()).isEqualTo("decimal");
+                String pattern = amount.get("pattern").asText();
+                for (String ok : List.of("1234567890.123456789", "0.10", "-5", "+2500.00", "7.", ".5"))
+                        assertThat(ok).as(ok).matches(pattern);
+                for (String bad : List.of("1e9", "12,50", "abc", "", "1.2.3", " 5"))
+                        assertThat(bad).as(bad).doesNotMatch(pattern);
+
+                assertThat(tools.get(1).get("description").asText()).contains(McpServerGenerator.DECIMAL_HINT);
+                assertThat(tools.get(0).get("description").asText())
+                                .as("GetBalance takes no decimal").doesNotContain("decimal values");
         }
 
         @Test

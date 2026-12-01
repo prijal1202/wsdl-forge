@@ -1,4 +1,6 @@
-# Requirements: Generators (OpenAPI, generated proxy, generated tests, generated MCP server)
+# Requirements Document
+
+Generators (OpenAPI, generated proxy, generated tests, generated MCP server)
 
 ## Introduction
 
@@ -86,6 +88,11 @@ an agent like Kiro can call the legacy service.
 
 ### Requirement 5: Packaging
 
+**User Story:** As a developer, I want one deterministic zip with a clear layout and a report, so
+that I can unpack it, find every generated project, and trust that the same WSDL gives the same output.
+
+#### Acceptance Criteria
+
 1. The generator SHALL return files in this layout: `model.json`, `openapi.yaml`, `generator-report.json`, `README.md`, `preview.json` (Requirement 8), `proxy/**`, `mcp-server/**`.
 2. `generator-report.json` SHALL list every parser warning (`code`, `message`, `location`) and the generator version.
 3. The zip SHALL be deterministic: entries sorted, fixed timestamps, so the same WSDL always gives identical bytes.
@@ -104,9 +111,14 @@ with every digit, so that money is never rounded by a JSON layer.
 1. The generated proxy SHALL configure Jackson with `USE_BIG_DECIMAL_FOR_FLOATS` and `WRITE_BIGDECIMAL_AS_PLAIN`, so decimals never pass through `double`.
 2. The generated MCP server SHALL parse tool arguments so that decimals are `BigDecimal`, and SHALL forward them to the generated proxy without exponent notation. Any Jackson `JsonNode` tree in that path SHALL use `JsonNodeFactory.withExactBigDecimals(true)`, because the default factory strips trailing zeros (`2500.00` becomes `2.5E+3`; found by `GeneratedProjectIT`).
 3. Generated contract tests SHALL send `0.10` and `1234567890.123456789` to a decimal field (when the model has one) and assert that the stub received exactly that text.
-4. WHEN the MCP SDK cannot be configured to produce `BigDecimal` THEN decimal fields in the MCP `inputSchema` SHALL be `type: string` with a decimal pattern instead of `type: number` (decided in Task 9, recorded in `docs/decisions.md`).
+4. Decimal fields in the MCP `inputSchema` SHALL be `type: string` with `format: decimal` and a decimal pattern, not `type: number`, and the description of a tool whose input contains a decimal SHALL ask for decimals as strings. A client can round a JSON number before the generated MCP server ever sees it: Kiro's tool calls turned `1234567890.123456789` into `1234567890.1234567` (recorded in `docs/decisions.md` section 7). The OpenAPI spec keeps `type: number`, because the generated proxy reads the raw HTTP body.
 
 ### Requirement 7: Verification layers
+
+**User Story:** As the maintainer of the generator, I want fast tests on every save and slow
+end-to-end tests before release, so that regressions show up quickly without slowing down editing.
+
+#### Acceptance Criteria
 
 1. Generator unit tests (golden files, schema validation, rendered file list) SHALL be tagged `fast` and run by the Kiro hook when templates change.
 2. An integration test (`*IT`, maven-failsafe, `verify` phase only) SHALL generate from `bank.wsdl`, run `mvn package` on both generated projects, start mock-bank, the generated proxy and the generated MCP server, and call GetBalance and Transfer end to end, including via MCP `tools/call`.
